@@ -1,0 +1,21 @@
+\begin{tabular}{lccccc}
+\toprule
+Method & Avg. score $\uparrow$ & Worst score $\uparrow$ & Avg. rel. err. $\downarrow$ & Shared err. $\downarrow$ & Extra params \\
+\midrule
+Pretrained & 0.368 $\pm$ 0.000 & 0.368 $\pm$ 0.000 & 1.000 & 1.000 & 0 \\
+Weight Avg & 0.898 $\pm$ 0.001 & 0.896 $\pm$ 0.001 & 0.108 & 0.018 & 0 \\
+Task Arithmetic & 0.898 $\pm$ 0.001 & 0.896 $\pm$ 0.001 & 0.108 & 0.018 & 0 \\
+TIES & 0.858 $\pm$ 0.001 & 0.856 $\pm$ 0.001 & 0.153 & 0.070 & 0 \\
+DARE+TIES & 0.302 $\pm$ 0.001 & 0.297 $\pm$ 0.001 & 1.197 & 1.287 & 0 \\
+Group-SSC Whole & 0.895 $\pm$ 0.001 & 0.893 $\pm$ 0.001 & 0.111 & 0.019 & 0 \\
+Group-SSC Random & 0.895 $\pm$ 0.001 & 0.893 $\pm$ 0.001 & 0.111 & 0.020 & 0 \\
+Group-SSC Delta & 0.895 $\pm$ 0.001 & 0.893 $\pm$ 0.001 & 0.111 & 0.020 & 0 \\
+OrthoMerge & 0.894 $\pm$ 0.001 & 0.892 $\pm$ 0.001 & 0.112 & 0.024 & 0 \\
+Geo-Group-SSC & 0.892 $\pm$ 0.001 & 0.890 $\pm$ 0.001 & 0.115 & 0.022 & 0 \\
+Polar-Group-SSC & 0.869 $\pm$ 0.002 & 0.867 $\pm$ 0.003 & 0.141 & 0.050 & 0 \\
+Polar-Group-SSC + 0.5\% Expert & 0.869 $\pm$ 0.002 & 0.867 $\pm$ 0.003 & 0.141 & 0.050 & 0.5\% \\
+Polar-Group-SSC + 1.0\% Expert & 0.869 $\pm$ 0.002 & 0.867 $\pm$ 0.003 & 0.141 & 0.050 & 1.0\% \\
+Polar-Group-SSC + 2.0\% Expert & 0.869 $\pm$ 0.002 & 0.868 $\pm$ 0.003 & 0.140 & 0.050 & 2.0\% \\
+Oracle Shared & 0.884 $\pm$ 0.001 & 0.882 $\pm$ 0.001 & 0.123 & 0.000 & 0 \\
+\bottomrule
+\end{tabular}

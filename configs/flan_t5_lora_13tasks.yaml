@@ -1,0 +1,27 @@
+benchmark: flan_t5_lora_13tasks
+model: flan-t5-large
+adapter_type: lora
+tasks:
+  - mnli
+  - mrpc
+  - qnli
+  - qqp
+  - rte
+  - sst2
+  - stsb
+  - finance
+  - imdb
+  - agnews
+  - hella
+  - boolq
+  - piqa
+methods:
+  - task_arithmetic
+  - ties
+  - dare_ties
+  - group_ssc
+  - geo_group_ssc
+  - polar_group_ssc
+notes:
+  - Dense LoRA deltas can be merged first, then optionally compressed back to rank-r adapters.
+

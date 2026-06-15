@@ -1,0 +1,32 @@
+benchmark: vision_8tasks
+model: CLIP-ViT-B-32
+tasks:
+  - SUN397
+  - StanfordCars
+  - RESISC45
+  - EuroSAT
+  - SVHN
+  - GTSRB
+  - MNIST
+  - DTD
+methods:
+  - pretrained
+  - individual
+  - task_arithmetic
+  - ties
+  - dare_ties
+  - group_ssc
+  - orthomerge
+  - geo_group_ssc
+  - polar_group_ssc
+hyperparameters:
+  beta_Q: 1.0
+  beta_P: 1.0
+  beta_E: 1.0
+  alpha_max: 5.0
+  ridge: 1.0e-4
+  group_size: 128
+notes:
+  - Requires public base and fine-tuned CLIP checkpoints converted to NPZ or torch state_dict format.
+  - Do not select hyperparameters on test labels.
+

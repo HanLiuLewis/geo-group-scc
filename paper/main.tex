@@ -1,0 +1,437 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!50!black,
+  citecolor=blue!50!black,
+  urlcolor=blue!50!black
+}
+
+\title{A Geometry--Residual View of Same-Base Model Merging}
+\author{Anonymous Authors}
+\date{}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\transpose}{^{\mathsf T}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Model merging aims to combine several task-specific fine-tuned models into a single
+model without retraining. Most training-free methods operate directly on Euclidean
+task vectors, even when the fine-tuning update contains non-additive structure.
+This paper studies a geometry--residual decomposition for same-base model
+merging. For each matrix layer, we decompose a task model into a left geometric
+transform of the base weight plus an additive residual. The geometric part is
+represented either as an orthogonal Procrustes rotation or as a polar
+rotation--stretch factorization. Rotation, stretch, and residual components are
+then merged in their natural spaces using group-wise agreement gates and
+group-wise magnitude correction. The resulting framework, Geo-Group-SSC and
+Polar-Group-SSC, separates shared geometric transformations from shared,
+task-private, and conflict residuals. A controlled synthetic benchmark confirms
+that the polar decomposition explains fine-tuning updates substantially better
+than a pure rotation decomposition, but also reveals an important caution:
+geometry explainability alone does not guarantee better merged-task performance.
+An initial capped CLIP ViT-B/32 eight-task smoke benchmark on real datasets
+shows the same pattern: simple weight averaging remains the strongest cost-free
+baseline among the methods tested here. We release a tested implementation and
+benchmark scaffolding to support the next empirical step toward full CLIP, GLUE,
+and LoRA model-merging suites.
+\end{abstract}
+
+\section{Introduction}
+
+Fine-tuning large pretrained models produces a growing collection of specialized
+models. Serving all of them separately is costly, while retraining a single
+multi-task model is often impossible because the original data may be unavailable.
+Model merging addresses this deployment problem by directly combining model
+weights. Simple averaging and task arithmetic are surprisingly effective when
+models share a common initialization \citep{wortsman2022model,ilharco2023editing},
+and recent methods improve them by resolving sign conflicts, sparsifying task
+vectors, estimating Fisher or regression weights, learning merge coefficients,
+or aligning spectral subspaces
+\citep{matena2022fisher,jin2023dataless,yadav2023ties,yu2024dare,yang2024adamerging,lee2025star,gargiulo2024task,stoica2025knots,iso2025}.
+
+The dominant view treats the fine-tuning update
+$\Delta_i^\ell=W_i^\ell-W_0^\ell$ as an additive vector. This is convenient, but
+it mixes several effects. In a matrix layer, fine-tuning can rotate output
+directions, anisotropically stretch them, add a shared residual, add
+task-private residuals, and introduce directions that conflict across tasks.
+These effects need not be best handled in the same space. Orthogonal model
+merging recently highlighted that some updates have manifold structure and can
+be merged through the Lie algebra of the orthogonal group
+\citep{yang2026orthogonal}. We ask whether a more general rotation--stretch--
+residual decomposition gives a useful organizing principle for same-base model
+merging.
+
+This work makes three contributions.
+First, we formulate a layer-wise geometry--residual decomposition:
+$W_i^\ell\approx R_i^\ell W_0^\ell+E_i^\ell$ or
+$W_i^\ell\approx R_i^\ell H_i^\ell W_0^\ell+E_i^\ell$, where $R_i^\ell$ is
+orthogonal, $H_i^\ell$ is symmetric positive definite, and $E_i^\ell$ is an
+additive residual. Second, we introduce group-wise shared-subspace-consensus
+merging in three spaces: Lie algebra for rotations, log-Euclidean SPD space for
+stretch, and Euclidean residual space for additive components. Third, we provide
+a tested implementation and controlled experiments that distinguish mechanism
+evidence from task-performance evidence.
+
+The main empirical lesson is sober but useful. In the controlled benchmark,
+polar decomposition has high explainability, reducing residual ratios from about
+$0.36$--$0.43$ under pure rotations to $0.03$--$0.20$ under rotation--stretch.
+However, this does not yet translate into a stronger cost-free merged model than
+weight averaging. We therefore position the current result as a reproducible
+research foundation rather than a finished state-of-the-art claim. This is
+important: a top-conference submission must show both mechanism and benchmark
+dominance, and the latter remains the decisive next experiment.
+
+\section{Related Work}
+
+\paragraph{Weight averaging and task arithmetic.}
+Model soups average fine-tuned models without increasing inference cost and work
+particularly well when fine-tuned models lie in a shared low-loss basin
+\citep{wortsman2022model}. Task arithmetic constructs task vectors by
+subtracting pretrained weights from fine-tuned weights and then edits behavior
+through vector addition and subtraction \citep{ilharco2023editing}. These
+methods motivate same-base merging but do not explicitly model task conflicts.
+
+\paragraph{Conflict-aware task-vector merging.}
+TIES-Merging trims small updates, elects a shared sign, and merges only
+sign-consistent parameters \citep{yadav2023ties}. DARE randomly drops delta
+parameters and rescales the remainder to reduce redundancy and interference
+\citep{yu2024dare}. AdaMerging learns task-wise or layer-wise merge coefficients
+with an unsupervised entropy objective on unlabeled data
+\citep{yang2024adamerging}. RegMean and Fisher merging use data-dependent
+second-order or regression-inspired weights
+\citep{matena2022fisher,jin2023dataless}.
+
+\paragraph{Spectral and subspace methods.}
+Recent methods use layer structure rather than flat parameter vectors. STAR
+truncates small spectral components and rescales to preserve nuclear norm
+\citep{lee2025star}. TSV-Merge studies singular vectors of task matrices and
+uses whitening to reduce interference \citep{gargiulo2024task}. KnOTS aligns
+LoRA weights in an SVD-induced space before applying existing merge rules
+\citep{stoica2025knots}. Iso-C and Iso-CTS flatten spectra and combine common
+with task-specific subspaces \citep{iso2025}. FREE-Merging uses frequency-domain
+filtering and lightweight experts to trade off backbone performance and
+task-specific recovery \citep{zheng2024free}. These methods support our premise
+that layer structure matters, but they still operate primarily on additive task
+matrices.
+
+\paragraph{Alignment and geometry.}
+Git Re-Basin studies permutation symmetries and shows that independently trained
+networks can sometimes be aligned before merging \citep{ainsworth2023git}.
+In the same-base setting, permutation drift is often less central: models already
+share an initialization and usually remain neuron-aligned enough for direct
+task-vector operations. Orthogonal Model Merging maps orthogonal updates to a
+Lie algebra and introduces orthogonal-residual decoupling for general
+fine-tuned models \citep{yang2026orthogonal}. Our method extends this geometry
+view by adding polar stretch, group-wise gating, and task-private residual
+experts.
+
+\section{Method}
+
+Consider a base layer $W_0^\ell\in\R^{d_{out}\times d_{in}}$ and $T$
+fine-tuned task layers $W_i^\ell$. The ordinary task vector is
+\begin{equation}
+  \Delta_i^\ell = W_i^\ell - W_0^\ell.
+\end{equation}
+We decompose each update into geometry and residual components, merge each
+component in an appropriate vector space, and reconstruct the merged layer.
+
+\subsection{Orthogonal Geometry}
+
+The orthogonal variant solves a left Procrustes problem:
+\begin{equation}
+  R_i^\ell
+  =
+  \arg\min_{R\transpose R=I}
+  \norm{W_i^\ell-RW_0^\ell}_F^2.
+\end{equation}
+Let $C_i^\ell=W_i^\ell(W_0^\ell)\transpose=U_i\Sigma_iV_i\transpose$. We set
+$R_i^\ell=U_iV_i\transpose$ and define the residual
+\begin{equation}
+  E_i^\ell = W_i^\ell - R_i^\ell W_0^\ell.
+\end{equation}
+The orthogonal explainability ratio is
+\begin{equation}
+  \eta_{R,i}^\ell =
+  1-\frac{\norm{W_i^\ell-R_i^\ell W_0^\ell}_F^2}
+  {\norm{W_i^\ell-W_0^\ell}_F^2+\epsilon}.
+\end{equation}
+
+To merge rotations, we map them to the Lie algebra with the inverse Cayley map:
+\begin{equation}
+  Q_i^\ell=(R_i^\ell-I)(R_i^\ell+I+\lambda I)^{-1},
+  \qquad
+  Q_i^\ell\leftarrow \frac{Q_i^\ell-(Q_i^\ell)\transpose}{2}.
+\end{equation}
+The forward map is
+\begin{equation}
+  R^\ell_{\mathrm{merge}}=(I+Q^\ell_{\mathrm{merge}})
+  (I-Q^\ell_{\mathrm{merge}})^{-1}.
+\end{equation}
+
+\subsection{Polar Geometry}
+
+The polar variant first fits a general left transform:
+\begin{equation}
+  A_i^\ell =
+  W_i^\ell(W_0^\ell)\transpose
+  \left(W_0^\ell(W_0^\ell)\transpose+\gamma I\right)^{-1}.
+\end{equation}
+With $A_i^\ell=U_i\Sigma_iV_i\transpose$, we form
+\begin{equation}
+  R_i^\ell = U_iV_i\transpose,
+  \qquad
+  H_i^\ell = V_i\Sigma_iV_i\transpose.
+\end{equation}
+The SPD stretch is merged in log-Euclidean coordinates:
+\begin{equation}
+  P_i^\ell=\log(H_i^\ell+\epsilon I),
+  \qquad
+  H^\ell_{\mathrm{merge}}=\exp(P^\ell_{\mathrm{merge}}).
+\end{equation}
+The polar residual and explainability ratio are
+\begin{equation}
+  E_i^\ell = W_i^\ell - R_i^\ell H_i^\ell W_0^\ell,
+\end{equation}
+\begin{equation}
+  \eta_{RH,i}^\ell =
+  1-\frac{\norm{W_i^\ell-R_i^\ell H_i^\ell W_0^\ell}_F^2}
+  {\norm{W_i^\ell-W_0^\ell}_F^2+\epsilon}.
+\end{equation}
+
+\subsection{Group-Wise Shared-Subspace Consensus}
+
+Let $Z_i^\ell$ denote one merge object: $Q_i^\ell$ for rotations,
+$P_i^\ell$ for stretch, or $E_i^\ell$ for residuals. We partition a matrix into
+groups $G\in\mathcal{G}^\ell$ and write $Z_{i,G}^\ell=\Pi_G(Z_i^\ell)$.
+For each group,
+\begin{align}
+  \bar Z_G^\ell &= \frac{1}{T}\sum_i Z_{i,G}^\ell,\\
+  S_G^\ell &= \norm{\bar Z_G^\ell}_F^2,\\
+  T_G^\ell &= \frac{1}{T}\sum_i\norm{Z_{i,G}^\ell}_F^2,\\
+  D_G^\ell &= T_G^\ell-S_G^\ell.
+\end{align}
+The agreement score, private concentration, and conflict-aware gate are
+\begin{align}
+  A_G^\ell &= \frac{S_G^\ell}{T_G^\ell+\epsilon},\\
+  P_G^\ell &= \max_i
+  \frac{\norm{Z_{i,G}^\ell}_F^2}{\sum_j\norm{Z_{j,G}^\ell}_F^2+\epsilon},\\
+  g_G^\ell &= \frac{S_G^\ell}{S_G^\ell+\beta D_G^\ell+\epsilon}.
+\end{align}
+To counter magnitude collapse without amplifying conflict groups, we use
+\begin{equation}
+  \alpha_G^\ell=
+  \min\left(\alpha_{\max},
+  \frac{\frac{1}{T}\sum_i\norm{Z_{i,G}^\ell}_F}
+  {\norm{\bar Z_G^\ell}_F+\epsilon}\right),
+\end{equation}
+\begin{equation}
+  \tilde{\alpha}_G^\ell=1+g_G^\ell(\alpha_G^\ell-1),
+  \qquad
+  Z_{\mathrm{merge},G}^\ell=g_G^\ell\tilde{\alpha}_G^\ell\bar Z_G^\ell.
+\end{equation}
+Geo-Group-SSC reconstructs
+\begin{equation}
+  W^\ell_{\mathrm{merge}}=
+  \mathrm{Cayley}(Q^\ell_{\mathrm{merge}})W_0^\ell
+  +E^\ell_{\mathrm{shared}},
+\end{equation}
+while Polar-Group-SSC reconstructs
+\begin{equation}
+  W^\ell_{\mathrm{merge}}=
+  \mathrm{Cayley}(Q^\ell_{\mathrm{merge}})
+  \exp(P^\ell_{\mathrm{merge}})
+  W_0^\ell
+  +E^\ell_{\mathrm{shared}}.
+\end{equation}
+
+\subsection{Task-Private Experts}
+
+For task-id-aware inference, the residual expert stores the rejected residual:
+\begin{equation}
+  E^\ell_{\mathrm{private},i}=E_i^\ell-E^\ell_{\mathrm{shared}}.
+\end{equation}
+Under a parameter budget, each private residual can be compressed by truncated
+SVD:
+\begin{equation}
+  E^\ell_{\mathrm{private},i}\approx A_i^\ell B_i^\ell,
+  \qquad
+  A_i^\ell\in\R^{d_{out}\times r},\;
+  B_i^\ell\in\R^{r\times d_{in}}.
+\end{equation}
+The current implementation allocates ranks according to private residual energy.
+
+\section{Experiments}
+
+\subsection{Controlled Synthetic Benchmark}
+
+We first run a controlled benchmark that tests the decomposition mechanism
+directly. Each synthetic layer begins from a base matrix $W_0^\ell$.
+Tasks are generated as
+\begin{equation}
+  W_i^\ell =
+  R_i^\ell H_i^\ell W_0^\ell
+  +E_{\mathrm{shared}}^\ell
+  +E_{\mathrm{private},i}^\ell
+  +E_{\mathrm{conflict},i}^\ell.
+\end{equation}
+The shared geometry is common across tasks, private geometry and private
+residuals vary by task, and conflict residuals alternate signs in structured
+blocks. We use four matrix layers, eight tasks, and five random seeds. The
+task-performance proxy is $\exp(-r_i)$, where $r_i$ is the squared relative
+distance from the merged layer collection to task $i$'s generated optimum,
+normalized by the base-to-task distance. We also report relative error to the
+hidden shared model used by the generator.
+
+\begin{table}[t]
+  \centering
+  \caption{Controlled synthetic merging results over five seeds. This table is
+  useful for debugging the mechanism, but it is not a substitute for CLIP/GLUE
+  benchmark evidence.}
+  \label{tab:synthetic-main}
+  \input{generated/synthetic_main_table.tex}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \input{generated/synthetic_scores_tikz.tex}
+  \caption{Synthetic average task-performance proxy. In this regime, ordinary
+  averaging is the strongest cost-free baseline; geometry-aware merging improves
+  interpretability but not the proxy score.}
+  \label{fig:synthetic-bars}
+\end{figure}
+
+\subsection{Geometry Explainability}
+
+Table~\ref{tab:geometry-explainability} reports the diagnostic ratios. Polar
+rotation--stretch decomposition explains the generated updates much more
+completely than pure orthogonal rotation, especially in layer 1 where the mean
+polar residual ratio is $0.030$. This confirms that the implementation recovers
+the intended geometric structure. However, Table~\ref{tab:synthetic-main} shows
+that high $\eta_{RH}$ does not by itself imply better task merging. The method
+must also decide when geometric structure is useful for shared multitask
+performance rather than merely descriptive of individual task weights.
+
+\begin{table}[t]
+  \centering
+  \caption{Geometry explainability diagnostics on the controlled benchmark.}
+  \label{tab:geometry-explainability}
+  \input{generated/geometry_explainability_table.tex}
+\end{table}
+
+\subsection{Initial CLIP ViT-B/32 Smoke Benchmark}
+
+We also ran an initial real-data smoke benchmark using public CLIP ViT-B/32
+fine-tuned vision encoders from the eight-task model-merging suite and real test
+images from SUN397, Stanford Cars, RESISC45, EuroSAT, SVHN, GTSRB, MNIST, and
+DTD. To keep the run feasible on a local Apple M4 machine, this smoke benchmark
+uses 128 randomly selected test examples per task. It is therefore a pipeline
+validation and directional signal, not a final benchmark table.
+
+\begin{table}[t]
+  \centering
+  \caption{Initial real-data CLIP ViT-B/32 eight-task smoke benchmark with 128
+  test images per task. Values are accuracies in percent. Weight averaging is
+  currently stronger than the implemented Group/Geo/Polar variants.}
+  \label{tab:clip-smoke}
+  \input{generated/clip_vit_b32_8task_128_table.tex}
+\end{table}
+
+\subsection{Benchmark Plan for Archival Submission}
+
+The controlled benchmark and capped CLIP smoke benchmark are only the first
+stage. A conference submission needs full-split results on at least two real
+benchmark suites. The repository includes configs and an NPZ checkpoint merger
+for the following:
+\begin{itemize}
+  \item CLIP ViT-B/32 eight-task suite: SUN397, Cars, RESISC45, EuroSAT, SVHN,
+  GTSRB, MNIST, and DTD.
+  \item RoBERTa-base GLUE-style suite: CoLA, SST-2, MRPC, STS-B, QQP, MNLI,
+  QNLI, and RTE.
+  \item Flan-T5-large LoRA suite with 13 tasks following recent STAR-style
+  evaluations.
+\end{itemize}
+The required main metrics are per-task accuracy, average accuracy, worst-task
+accuracy, normalized improvement over the pretrained model, retention against
+individual fine-tuned models, extra parameters, merge time, and peak memory.
+
+\section{Discussion}
+
+The controlled experiments refine the original hypothesis. The decomposition
+claim is supported: polar geometry can explain same-base updates that pure
+rotation leaves in the residual. The performance claim is not yet supported:
+the task-performance proxy favors weight averaging in the current regime. This
+gap suggests three concrete research directions.
+
+First, geometry should be selected adaptively. A layer can have high
+explainability yet still produce worse task performance if the fitted geometry
+absorbs task-private residuals. Second, the residual expert path needs realistic
+model-scale budgets; tiny synthetic matrices make $0.5$--$1\%$ rank budgets
+round to zero. Third, real activation-space evaluation is necessary. If the
+functional effect of a geometric transform differs from its Frobenius
+explainability, activation-weighted polar decomposition may be a better
+criterion:
+\begin{equation}
+  \min_{R\transpose R=I}
+  \norm{(W_i^\ell-RW_0^\ell)X^\ell}_F^2.
+\end{equation}
+
+\section{Limitations}
+
+This manuscript is not yet ready for archival submission as a state-of-the-art
+model-merging paper. It contains a tested implementation, controlled diagnostics,
+and an initial capped CLIP real-data smoke benchmark, but it does not yet include
+full-split CLIP, GLUE, or LoRA benchmark results. It also does not include
+learned-router expert results, calibration-data ablations, task-scaling curves,
+or GPU memory measurements. We explicitly avoid claiming superiority over strong
+baselines until those experiments are run.
+
+\section{Reproducibility}
+
+The implementation is NumPy-first and includes unit tests for Cayley maps,
+orthogonal Procrustes, SPD log/exp maps, polar reconstruction, and group merge
+statistics. The controlled benchmark is deterministic given the random seed and
+writes CSV, JSON diagnostics, and LaTeX tables. The main commands are:
+\begin{verbatim}
+PYTHONPATH=src python3 -m unittest discover -s tests
+PYTHONPATH=src python3 scripts/run_synthetic_experiment.py
+\end{verbatim}
+For real checkpoints converted to NPZ format:
+\begin{verbatim}
+PYTHONPATH=src python3 scripts/run_npz_merge.py \
+  --base base.npz \
+  --tasks task1.npz task2.npz task3.npz \
+  --method polar_group_ssc \
+  --output merged.npz \
+  --stats-output merge_stats.json
+\end{verbatim}
+
+\section{Conclusion}
+
+We introduced a geometry--residual framework for same-base model merging that
+separates rotations, stretch, shared residuals, task-private residuals, and
+conflict residuals. The method gives a principled extension of orthogonal
+model merging through polar decomposition and group-wise consensus. The current
+experiments validate the decomposition mechanism but do not yet establish
+state-of-the-art performance. The next decisive step is to run the included
+benchmark scaffolding on real CLIP, GLUE, and LoRA checkpoint suites and use the
+controlled diagnostics to decide where geometry helps rather than merely fits.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

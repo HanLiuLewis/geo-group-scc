@@ -1,0 +1,18 @@
+{
+  "benchmark": "synthetic_controlled",
+  "num_tasks": 8,
+  "seeds": [0, 1, 2, 3, 4],
+  "block_size": 16,
+  "methods": [
+    "Pretrained",
+    "Weight Avg",
+    "Task Arithmetic",
+    "TIES",
+    "DARE+TIES",
+    "Group-SSC Delta",
+    "OrthoMerge",
+    "Geo-Group-SSC",
+    "Polar-Group-SSC"
+  ]
+}
+

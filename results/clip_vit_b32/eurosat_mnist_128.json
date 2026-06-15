@@ -1,0 +1,121 @@
+{
+  "tasks": [
+    "eurosat",
+    "mnist"
+  ],
+  "max_samples": 128,
+  "batch_size": 32,
+  "block_size": 64,
+  "device": "mps",
+  "methods": {
+    "pretrained": {
+      "per_task": [
+        {
+          "task": "eurosat",
+          "accuracy": 0.515625,
+          "n": 128
+        },
+        {
+          "task": "mnist",
+          "accuracy": 0.265625,
+          "n": 128
+        }
+      ],
+      "avg": 0.390625,
+      "worst": 0.265625,
+      "seconds": 7.482913017272949
+    },
+    "individual:eurosat": {
+      "per_task": [
+        {
+          "task": "eurosat",
+          "accuracy": 0.9921875,
+          "n": 128
+        }
+      ],
+      "avg": 0.9921875,
+      "worst": 0.9921875,
+      "seconds": 2.2521421909332275
+    },
+    "individual:mnist": {
+      "per_task": [
+        {
+          "task": "mnist",
+          "accuracy": 0.9375,
+          "n": 128
+        }
+      ],
+      "avg": 0.9375,
+      "worst": 0.9375,
+      "seconds": 2.182724952697754
+    },
+    "weight_avg": {
+      "per_task": [
+        {
+          "task": "eurosat",
+          "accuracy": 0.9609375,
+          "n": 128
+        },
+        {
+          "task": "mnist",
+          "accuracy": 0.96875,
+          "n": 128
+        }
+      ],
+      "avg": 0.96484375,
+      "worst": 0.9609375,
+      "seconds": 3.1381189823150635
+    },
+    "group_ssc": {
+      "per_task": [
+        {
+          "task": "eurosat",
+          "accuracy": 0.9453125,
+          "n": 128
+        },
+        {
+          "task": "mnist",
+          "accuracy": 0.796875,
+          "n": 128
+        }
+      ],
+      "avg": 0.87109375,
+      "worst": 0.796875,
+      "seconds": 7.450594902038574
+    },
+    "geo_group_ssc_block": {
+      "per_task": [
+        {
+          "task": "eurosat",
+          "accuracy": 0.9375,
+          "n": 128
+        },
+        {
+          "task": "mnist",
+          "accuracy": 0.796875,
+          "n": 128
+        }
+      ],
+      "avg": 0.8671875,
+      "worst": 0.796875,
+      "seconds": 8.072559833526611
+    },
+    "polar_group_ssc_block": {
+      "per_task": [
+        {
+          "task": "eurosat",
+          "accuracy": 0.9296875,
+          "n": 128
+        },
+        {
+          "task": "mnist",
+          "accuracy": 0.78125,
+          "n": 128
+        }
+      ],
+      "avg": 0.85546875,
+      "worst": 0.78125,
+      "seconds": 9.81339693069458
+    }
+  }
+}

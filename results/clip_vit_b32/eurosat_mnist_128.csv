@@ -1,0 +1,13 @@
+method,merged_tasks,eval_task,accuracy,n,avg,worst,seconds
+pretrained,"eurosat,mnist",eurosat,0.515625,128,0.390625,0.265625,7.482913017272949
+pretrained,"eurosat,mnist",mnist,0.265625,128,0.390625,0.265625,7.482913017272949
+individual:eurosat,eurosat,eurosat,0.9921875,128,0.9921875,0.9921875,2.2521421909332275
+individual:mnist,mnist,mnist,0.9375,128,0.9375,0.9375,2.182724952697754
+weight_avg,"eurosat,mnist",eurosat,0.9609375,128,0.96484375,0.9609375,3.1381189823150635
+weight_avg,"eurosat,mnist",mnist,0.96875,128,0.96484375,0.9609375,3.1381189823150635
+group_ssc,"eurosat,mnist",eurosat,0.9453125,128,0.87109375,0.796875,7.450594902038574
+group_ssc,"eurosat,mnist",mnist,0.796875,128,0.87109375,0.796875,7.450594902038574
+geo_group_ssc_block,"eurosat,mnist",eurosat,0.9375,128,0.8671875,0.796875,8.072559833526611
+geo_group_ssc_block,"eurosat,mnist",mnist,0.796875,128,0.8671875,0.796875,8.072559833526611
+polar_group_ssc_block,"eurosat,mnist",eurosat,0.9296875,128,0.85546875,0.78125,9.81339693069458
+polar_group_ssc_block,"eurosat,mnist",mnist,0.78125,128,0.85546875,0.78125,9.81339693069458

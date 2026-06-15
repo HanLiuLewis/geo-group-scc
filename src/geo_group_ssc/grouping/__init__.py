@@ -1,0 +1,2 @@
+"""Matrix group construction utilities."""
+

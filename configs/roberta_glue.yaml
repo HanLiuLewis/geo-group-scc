@@ -1,0 +1,26 @@
+benchmark: glue_8tasks
+model: roberta-base
+tasks:
+  - CoLA
+  - SST-2
+  - MRPC
+  - STS-B
+  - QQP
+  - MNLI
+  - QNLI
+  - RTE
+methods:
+  - pretrained
+  - individual
+  - task_arithmetic
+  - ties
+  - dare_ties
+  - group_ssc
+  - geo_group_ssc
+  - polar_group_ssc
+metrics:
+  classification: accuracy
+  stsb: pearson_spearman
+notes:
+  - Normalize per-task metrics before averaging across heterogeneous GLUE tasks.
+
